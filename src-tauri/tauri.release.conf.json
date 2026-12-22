@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "redist/vulkan-1.dll": "vulkan-1.dll",
+      "redist/vulkan-LICENSE.txt": "vulkan-LICENSE.txt",
+      "redist/msvcp140.dll": "msvcp140.dll",
+      "redist/vcruntime140.dll": "vcruntime140.dll",
+      "redist/vcruntime140_1.dll": "vcruntime140_1.dll"
+    }
+  }
+}

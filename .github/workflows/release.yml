@@ -1,0 +1,139 @@
+name: Release
+
+# v* etiketi atılınca Windows kurulumunu derler, dener ve yayınlar.
+on:
+  push:
+    tags: ["v*"]
+    branches: ["claude/lucid-knuth-y1moc6"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  VULKAN_VERSION: 1.4.313.0
+  # Vulkan derlemesi çok uzun yollar üretir; kısa hedef klasör gerekir.
+  CARGO_TARGET_DIR: C:\szb
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Etiket ile sürüm aynı mı
+        if: github.ref_type == 'tag'
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages.Where({ $_.name -eq 'sozbul' }).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Etiket $env:GITHUB_REF_NAME, sürüm $version" }
+
+      - name: Vulkan SDK
+        run: |
+          $name = "vulkansdk-windows-X64-$env:VULKAN_VERSION.exe"
+          $setup = "$env:RUNNER_TEMP\$name"
+          curl.exe -fsSL --retry 3 -o $setup "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/$name"
+          if ($LASTEXITCODE) { throw "Vulkan SDK indirilemedi" }
+          $signature = Get-AuthenticodeSignature $setup
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'LunarG') { throw "SDK imzası geçersiz: $($signature.Status)" }
+          $sdk = "C:\VulkanSDK\$env:VULKAN_VERSION"
+          $process = Start-Process $setup -Wait -PassThru -ArgumentList "--root $sdk --accept-licenses --default-answer --confirm-command install"
+          if ($process.ExitCode) { throw "SDK kurulamadı: $($process.ExitCode)" }
+          "VULKAN_SDK=$sdk" >> $env:GITHUB_ENV
+          "$sdk\Bin" >> $env:GITHUB_PATH
+
+      # Bunlar olmadan uygulama, ekran kartı sürücüsü ya da C++ çalışma zamanı
+      # bulunmayan bilgisayarda hiç açılmaz.
+      - name: Paketle gidecek DLL'ler
+        run: |
+          $redist = New-Item -ItemType Directory -Force src-tauri\redist
+          $loader = "$env:SystemRoot\System32\vulkan-1.dll"
+          $signature = Get-AuthenticodeSignature $loader
+          if ($signature.Status -ne 'Valid') { throw "vulkan-1.dll imzası geçersiz: $($signature.Status)" }
+          Copy-Item $loader $redist
+          Copy-Item "$env:VULKAN_SDK\LICENSE.txt" "$redist\vulkan-LICENSE.txt"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item "$crt\$dll" $redist }
+          Get-ChildItem $redist | ForEach-Object { "$($_.Name) $($_.VersionInfo.FileVersion)" }
+
+      - run: npm ci
+      - run: npm run build -- --bundles nsis --config src-tauri/tauri.release.conf.json -- --locked
+
+      - name: Kurulumu dene
+        run: |
+          $setup = Get-Item C:\szb\release\bundle\nsis\*-setup.exe
+          $dir = "$env:RUNNER_TEMP\sozbul"
+          $process = Start-Process $setup -Wait -PassThru -ArgumentList "/S /D=$dir"
+          if ($process.ExitCode) { throw "Kurulum başarısız: $($process.ExitCode)" }
+          Get-ChildItem $dir | Format-Table Name, Length
+          $app = Start-Process "$dir\sozbul.exe" -PassThru
+          Start-Sleep 15
+          $app.Refresh()
+          if ($app.HasExited) { throw "Uygulama kapandı: $($app.ExitCode)" }
+          "Pencere: '$($app.MainWindowTitle)'"
+          if ($app.MainWindowTitle -ne 'Sözbul') { throw "Ana pencere açılmadı" }
+          $loaded = $app.Modules.Where({ $_.ModuleName -in 'vulkan-1.dll', 'msvcp140.dll', 'vcruntime140.dll' }).FileName
+          $loaded
+          if ($loaded -notcontains "$dir\vulkan-1.dll") { throw "Paketteki vulkan-1.dll kullanılmadı" }
+          Stop-Process -Id $app.Id
+
+      - name: Ekran kartı olmadan tanımayı dene
+        run: |
+          $model = "$env:RUNNER_TEMP\model.bin"
+          curl.exe -fsSL --retry 3 -o $model https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin
+          if ((Get-FileHash $model).Hash -ne '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2') { throw "Model özeti yanlış" }
+          $wav = "$env:RUNNER_TEMP\test.wav"
+          powershell.exe -NoProfile -Command "Add-Type -AssemblyName System.Speech; `$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; `$s.SetOutputToWaveFile('$wav'); `$s.Speak('The yellow river runs under the old bridge every morning.'); `$s.Dispose()"
+          cargo build --release --locked -p sozbul-core --features vulkan --example transcribe
+          if ($LASTEXITCODE) { throw "Örnek derlenemedi" }
+          $output = (& C:\szb\release\examples\transcribe.exe $model $wav en | Out-String)
+          $output
+          if ($LASTEXITCODE -or $output -notmatch 'river' -or $output -notmatch 'bridge') { throw "Tanıma başarısız" }
+
+      - name: Özet dosyası
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item C:\szb\release\bundle\nsis\*-setup.exe dist
+          Get-ChildItem dist\*.exe | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" } | Tee-Object dist\SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-setup
+          path: dist
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --name windows-setup --dir dist
+      - run: |
+          cat > notes.md <<'NOTES'
+          Windows 10/11 (64 bit) için `-setup.exe` dosyasını indirip çalıştır.
+
+          - Kurulum dosyası imzalı değil. Windows "bilgisayarınızı korudu" uyarısı verirse **Ek bilgi → Yine de çalıştır** de.
+          - İlk kullanımda 574 MB'lık tanıma modeli bir kez indirilir; sonrasında internet gerekmez.
+          - Vulkan destekli ekran kartı varsa kullanılır, yoksa tanıma işlemciyle ve daha yavaş yapılır. İşlemcinin AVX2 desteklemesi gerekir.
+
+          Dosyanın özeti `SHA256SUMS.txt` içindedir.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Sözbul $GITHUB_REF_NAME" --notes-file notes.md

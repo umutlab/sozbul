@@ -3,3 +3,4 @@
 /src-tauri/gen
 *.log
 *.bin
+/src-tauri/redist
