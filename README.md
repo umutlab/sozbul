@@ -19,6 +19,12 @@ gönderilmez.
 modeli bir kez indirilir ve SHA-256 ile doğrulanır. Sonrasında internet
 gerekmez.
 
+## İndir
+
+Windows 10/11 (64 bit) kurulumu [Releases](https://github.com/umutlab/sozbul/releases/latest)
+sayfasındadır. Kurulum dosyası imzalı olmadığı için Windows uyarı verebilir:
+**Ek bilgi → Yine de çalıştır**.
+
 ## Ne kadar doğru?
 
 Şarkıda söz tanımak konuşma tanımaktan zordur. Yoğun müzikte, rap'te ve
@@ -56,8 +62,9 @@ Vulkan olmadan, yalnızca işlemci için: `npm run build -- -- --no-default-feat
 Ekran kartı olmadan tanıma belirgin biçimde yavaştır: Ryzen 5 5500'de 20 saniyelik
 kayıt 46 saniye sürdü. İşlemcinin AVX2 desteklemesi gerekir.
 
-Şimdiye kadar yalnızca Windows 11'de denendi. Vulkan'lı sürüm, ekran kartı
-sürücüsüyle gelen `vulkan-1.dll` dosyasına ihtiyaç duyar.
+Şimdiye kadar yalnızca Windows'ta denendi. Kaynaktan derlenen Vulkan'lı sürüm,
+ekran kartı sürücüsüyle gelen `vulkan-1.dll` dosyasına ihtiyaç duyar; Releases'teki
+kurulum bu dosyayı içerir.
 
 ## Geliştirme
 
@@ -71,6 +78,9 @@ Mantığın tamamı `crates/sozbul-core` içindedir; `src-tauri` ince bir katman
 `ui` ise çerçevesiz HTML/CSS/JS'tir. Kararların gerekçesi
 [tasarım belgesinde](docs/superpowers/specs/2026-12-22-sozbul-design.md),
 adımlar [planda](docs/superpowers/plans/2026-12-22-sozbul.md).
+
+Yeni sürüm: `Cargo.toml` içindeki sürümü yükselt, `v<sürüm>` etiketini gönder.
+Kurulum GitHub Actions'ta derlenir, denenir ve yayınlanır.
 
 Hata bildirimi ve katkı memnuniyetle karşılanır. Hata bildirirken şarkının
 kendisini değil, biçimini ve dilini yaz.

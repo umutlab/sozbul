@@ -4,7 +4,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    branches: ["claude/lucid-knuth-y1moc6"]
 
 permissions:
   contents: read
