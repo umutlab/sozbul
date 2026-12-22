@@ -60,7 +60,6 @@ jobs:
           $signature = Get-AuthenticodeSignature $loader
           if ($signature.Status -ne 'Valid') { throw "vulkan-1.dll imzası geçersiz: $($signature.Status)" }
           Copy-Item $loader $redist
-          Copy-Item "$env:VULKAN_SDK\LICENSE.txt" "$redist\vulkan-LICENSE.txt"
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
           $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
           foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item "$crt\$dll" $redist }
