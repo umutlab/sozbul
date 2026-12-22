@@ -1,0 +1,7 @@
+# whisper.cpp derleme ayarları; whisper-rs-sys bu değişkenleri CMake'e geçirir.
+[env]
+# cmake paketi MSVC'de /O2'yi düşürüyor; onsuz CPU ile tanıma onlarca kat yavaşlıyor.
+CMAKE_C_FLAGS_RELEASE = "-O2 -DNDEBUG"
+CMAKE_CXX_FLAGS_RELEASE = "-O2 -DNDEBUG"
+# Dağıtılan paket, derlendiği işlemciye özgü komutlar içermesin.
+GGML_NATIVE = "OFF"

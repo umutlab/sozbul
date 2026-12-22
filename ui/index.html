@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sözbul</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">Sözbul</h1>
+    <div class="top-actions" id="player-actions" hidden>
+      <button id="edit-toggle" class="quiet" aria-pressed="false">Sözleri düzelt</button>
+      <button id="reanalyze" class="quiet">Yeniden çıkar</button>
+      <label class="select-wrap"><span class="visually-hidden">Dışa aktar</span>
+        <select id="export">
+          <option value="" selected>Dışa aktar</option>
+          <option value="lrc">LRC (kelime zamanlı)</option>
+          <option value="srt">SRT (altyazı)</option>
+          <option value="txt">Düz metin</option>
+        </select>
+      </label>
+    </div>
+    <button id="open-other" class="quiet" hidden>Başka şarkı aç</button>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <p id="notice-text"></p>
+    <button id="notice-close" class="quiet">Kapat</button>
+  </div>
+  <p id="live" class="visually-hidden" role="status"></p>
+
+  <main>
+    <section id="view-welcome" class="view center">
+      <p class="demo" aria-hidden="true"><span>Şarkını</span> <span>bırak,</span> <span>sözleri</span> <span>gelsin</span></p>
+      <h2 class="visually-hidden">Şarkı aç</h2>
+      <p class="lead">Bir şarkı dosyasını bu pencereye sürükle ya da bilgisayarından seç. Şarkı bilgisayarından dışarı çıkmaz.</p>
+      <button id="pick" class="primary">Şarkı seç</button>
+      <p class="hint">MP3, MP4, M4A, WAV, FLAC veya OGG</p>
+    </section>
+
+    <section id="view-model" class="view center" hidden>
+      <h2>Bir kerelik indirme gerekiyor</h2>
+      <p class="lead">Sözleri bilgisayarında çıkaran dil modeli <span id="model-size"></span> yer kaplar. İndikten sonra internete ihtiyacın olmaz.</p>
+      <div class="row">
+        <button id="download" class="primary">Modeli indir</button>
+        <button class="secondary back" hidden>Mevcut sözlere dön</button>
+      </div>
+    </section>
+
+    <section id="view-ready" class="view center" hidden>
+      <h2>Şarkı hazır</h2>
+      <p class="lead">Şarkının dilini biliyorsan seç, sonuç daha doğru olur.</p>
+      <div class="row">
+        <label for="language">Şarkının dili</label>
+        <select id="language"></select>
+      </div>
+      <div class="row">
+        <button id="analyze" class="primary">Sözleri çıkar</button>
+        <button class="secondary back" hidden>Mevcut sözlere dön</button>
+      </div>
+    </section>
+
+    <section id="view-working" class="view center" hidden>
+      <h2 id="work-title"></h2>
+      <progress id="work-bar" max="100" aria-labelledby="work-title"></progress>
+      <p id="work-detail" class="lead"></p>
+      <button id="cancel" class="secondary">İptal et</button>
+    </section>
+
+    <section id="view-player" class="view player" hidden>
+      <h2 class="visually-hidden">Şarkı sözleri</h2>
+      <div id="lyrics" class="lyrics" tabindex="-1"></div>
+      <form id="editor" class="editor" hidden>
+        <p id="editor-empty">Düzeltmek için bir kelimeye tıkla. Altı noktalı kelimelerden emin olunamadı.</p>
+        <div id="editor-fields" hidden>
+          <label for="word-text">Kelime</label>
+          <input id="word-text" maxlength="200" autocomplete="off" spellcheck="false">
+          <p id="word-error" class="field-error" role="alert"></p>
+          <p class="field-label">Başlangıç: <output id="word-start"></output></p>
+          <div class="row">
+            <button type="button" id="earlier" class="secondary">0,05 sn geri</button>
+            <button type="button" id="later" class="secondary">0,05 sn ileri</button>
+          </div>
+          <button type="button" id="set-now" class="secondary">Şarkının şu anına al</button>
+          <button type="button" id="listen" class="secondary">Kelimeyi dinle</button>
+          <button type="button" id="add-after" class="secondary">Sonrasına kelime ekle</button>
+          <button type="button" id="remove" class="danger">Kelimeyi sil</button>
+          <button type="submit" class="primary">Kaydet</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <footer id="transport" class="transport" hidden>
+    <button id="play" class="play" aria-label="Çal">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M8 5v14l11-7z"/></svg>
+    </button>
+    <span id="time-now" class="time">0:00</span>
+    <div class="seek">
+      <div id="map" class="map" aria-hidden="true"></div>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Şarkıda ilerle">
+    </div>
+    <span id="time-total" class="time">0:00</span>
+    <label class="volume"><span>Ses</span><input id="volume" type="range" min="0" max="1" step="0.01" value="1"></label>
+  </footer>
+  <audio id="audio" preload="auto"></audio>
+  <dialog id="discard" aria-labelledby="discard-title">
+    <h2 id="discard-title">Düzeltmelerin silinsin mi?</h2>
+    <p>Sözler yeniden çıkarılınca elle yaptığın düzeltmeler kaybolur.</p>
+    <div class="row">
+      <button id="discard-no" class="primary" autofocus>Düzeltmeleri koru</button>
+      <button id="discard-yes" class="danger">Sil ve yeniden çıkar</button>
+    </div>
+  </dialog>
+  <div id="drop-hint" class="drop-hint" hidden>Şarkıyı bırak</div>
+</body>
+</html>
